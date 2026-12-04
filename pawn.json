@@ -1,0 +1,13 @@
+{
+	"user": "RaihanPrnwd",
+	"repo": "omp-aegis",
+	"entry": "tests/test_aegis.pwn",
+	"output": "tests/test_aegis.amx",
+	"include_path": "include",
+	"dependencies": [
+		"openmultiplayer/omp-stdlib",
+		"katursis/Pawn.RakNet",
+		"Pottus/ColAndreas",
+		"oscar-broman/samp-weapon-config"
+	]
+}

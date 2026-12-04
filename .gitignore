@@ -1,0 +1,8 @@
+*.amx
+*.lst
+*.log
+*.bak
+dependencies/
+scriptfiles/
+.vscode/
+.pawnpro/
