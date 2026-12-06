@@ -289,7 +289,11 @@ Aegis_GetCheatName(AEGIS_CHEAT:cheat, output[], size = sizeof(output));
 ### Player Control & Inspection
 
 ```pawn
-Aegis_SetPlayerExempt(playerid, bool:exempt);          // Whitelist admins or minigame players
+Aegis_SetPlayerCheatEnabled(playerid, AEGIS_CHEAT:cheat, bool:enabled); // Toggle a single cheat for 1 player (32-bit bitmask)
+bool:Aegis_IsPlayerCheatEnabled(playerid, AEGIS_CHEAT:cheat);           // Effective status (global + exempt + per-player)
+Aegis_ResetPlayerCheatToggles(playerid);                                // Restore all per-player cheat overrides
+
+Aegis_SetPlayerExempt(playerid, bool:exempt);          // Whitelist admins or minigame players (all checks)
 bool:Aegis_IsPlayerExempt(playerid);
 
 Aegis_QuarantinePlayer(playerid, bool:toggle);         // Drop all sync packets (+ SKY FreezeSyncPacket)
@@ -323,7 +327,8 @@ Aegis_ConfigureSky(invalidThreshold, invalidTimeoutMs, rateMax, rateWindowMs, bo
 | `/aegisstatus` | Show active status of RakNet, `weapon-config`, `ColAndreas`, and `SKY` |
 | `/aegisexempt <playerid>` | Toggle anti-cheat exemption for a player |
 | `/aegisquarantine <playerid>` | Toggle instant sync quarantine for a player |
-| `/aegistoggle <0-25>` | Enable or disable a specific cheat module at runtime |
+| `/aegistoggle <0-25>` | Enable or disable a specific cheat module globally at runtime |
+| `/aegisptoggle <playerid> <0-25>` | Enable or disable a specific cheat module for one player |
 | `/aegiscbug <0\|1>` | Block (`0`) or allow (`1`) C-bug globally |
 
 ### Cross-AMX Remote Bridges (`CallRemoteFunction`)
@@ -334,6 +339,8 @@ CallRemoteFunction("AegisFS_ExemptPlayer", "ii", playerid, 1);
 CallRemoteFunction("AegisFS_GrantGrace", "ii", playerid, 2500);
 CallRemoteFunction("AegisFS_QuarantinePlayer", "ii", playerid, 1);
 CallRemoteFunction("AegisFS_SetCheatEnabled", "ii", _:AEGIS_CHEAT_WALLSHOT, 1);
+CallRemoteFunction("AegisFS_SetPlayerCheatEnabled", "iii", playerid, _:AEGIS_CHEAT_SPEED_HACK, 0);
+CallRemoteFunction("AegisFS_ResetPlayerCheats", "i", playerid);
 ```
 
 ---

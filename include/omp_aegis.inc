@@ -232,6 +232,10 @@ enum AEGIS_CHEAT
 
 #define AEGIS_CHEAT_COUNT                       (26)
 
+#if AEGIS_CHEAT_COUNT > 32
+	#error [omp_aegis] AEGIS_CHEAT_COUNT exceeds 32-bit per-player bitmask capacity.
+#endif
+
 enum AEGIS_ACTION
 {
 	AEGIS_ACTION_NONE = 0,
@@ -443,6 +447,7 @@ enum E_AEGIS_PLAYER
 	bool:eAegisPendingKick,
 	bool:eAegisQuarantined,
 
+	eAegisCheatDisabledMask,
 	eAegisMoney,
 	eAegisActiveDialog,
 
@@ -539,6 +544,18 @@ static stock bool:Aegis_IsInvalidQuat(Float:q0, Float:q1, Float:q2, Float:q3)
 static stock bool:Aegis_IsValidPlayer(playerid)
 {
 	return (playerid >= 0 && playerid < MAX_PLAYERS && IsPlayerConnected(playerid) && !IsPlayerNPC(playerid));
+}
+
+static stock bool:Aegis_IsCheckActive(playerid, AEGIS_CHEAT:cheat)
+{
+	new c = _:cheat;
+	if (playerid < 0 || playerid >= MAX_PLAYERS || c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return false;
+	}
+	return s_AegisEnabled[c] &&
+	       !s_AegisPlayer[playerid][eAegisExempt] &&
+	       !(s_AegisPlayer[playerid][eAegisCheatDisabledMask] & (1 << c));
 }
 
 static stock bool:Aegis_IsInGrace(playerid)
@@ -653,7 +670,7 @@ static stock bool:Aegis_CheckPacketRate(playerid)
 	{
 		return false;
 	}
-	if (!s_AegisEnabled[_:AEGIS_CHEAT_PACKET_FLOOD] || s_AegisPlayer[playerid][eAegisExempt])
+	if (!Aegis_IsCheckActive(playerid, AEGIS_CHEAT_PACKET_FLOOD))
 	{
 		return true;
 	}
@@ -681,7 +698,7 @@ static stock bool:Aegis_CheckRpcRate(playerid, rpcid)
 	{
 		return false;
 	}
-	if (!s_AegisEnabled[_:AEGIS_CHEAT_PACKET_FLOOD] || s_AegisPlayer[playerid][eAegisExempt])
+	if (!Aegis_IsCheckActive(playerid, AEGIS_CHEAT_PACKET_FLOOD))
 	{
 		return true;
 	}
@@ -828,7 +845,7 @@ static stock Aegis_ReportViolation(playerid, AEGIS_CHEAT:cheat, const details[])
 	{
 		return 0;
 	}
-	if (!s_AegisEnabled[c] || s_AegisPlayer[playerid][eAegisExempt] || s_AegisPlayer[playerid][eAegisPendingKick])
+	if (!Aegis_IsCheckActive(playerid, cheat) || s_AegisPlayer[playerid][eAegisPendingKick])
 	{
 		return 0;
 	}
@@ -930,6 +947,39 @@ stock bool:Aegis_IsCheatEnabled(AEGIS_CHEAT:cheat)
 		return false;
 	}
 	return s_AegisEnabled[c];
+}
+
+stock Aegis_SetPlayerCheatEnabled(playerid, AEGIS_CHEAT:cheat, bool:enabled)
+{
+	new c = _:cheat;
+	if (playerid < 0 || playerid >= MAX_PLAYERS || c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return 0;
+	}
+	if (enabled)
+	{
+		s_AegisPlayer[playerid][eAegisCheatDisabledMask] &= ~(1 << c);
+	}
+	else
+	{
+		s_AegisPlayer[playerid][eAegisCheatDisabledMask] |= (1 << c);
+	}
+	return 1;
+}
+
+stock bool:Aegis_IsPlayerCheatEnabled(playerid, AEGIS_CHEAT:cheat)
+{
+	return Aegis_IsCheckActive(playerid, cheat);
+}
+
+stock Aegis_ResetPlayerCheatToggles(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return 0;
+	}
+	s_AegisPlayer[playerid][eAegisCheatDisabledMask] = 0;
+	return 1;
 }
 
 stock Aegis_SetCheatAction(AEGIS_CHEAT:cheat, AEGIS_ACTION:action)
@@ -1168,7 +1218,7 @@ AEGIS_IPACKET(207, playerid, BitStream:bs)
 			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "surf offset crasher");
 			return 0;
 		}
-		if (s_AegisEnabled[_:AEGIS_CHEAT_INVISIBLE] &&
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_INVISIBLE) &&
 		    surfId > 0 && surfId < MAX_VEHICLES &&
 		    !IsValidVehicle(surfId))
 		{
@@ -1179,7 +1229,7 @@ AEGIS_IPACKET(207, playerid, BitStream:bs)
 		}
 	}
 
-	if (s_AegisEnabled[_:AEGIS_CHEAT_JETPACK] &&
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_JETPACK) &&
 	    data[PR_specialAction] == _:SPECIAL_ACTION_USEJETPACK &&
 	    !s_AegisPlayer[playerid][eAegisHasJetpack] &&
 	    !Aegis_IsInGrace(playerid))
@@ -1190,7 +1240,7 @@ AEGIS_IPACKET(207, playerid, BitStream:bs)
 
 	if (WC_IsPlayerSpawned(playerid) && !IsPlayerDying(playerid) && !Aegis_IsInGrace(playerid))
 	{
-		if (s_AegisEnabled[_:AEGIS_CHEAT_ARMOUR_SPOOF])
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_ARMOUR_SPOOF))
 		{
 			new Float:srvArm = WC_GetPlayerArmour(playerid);
 			if (float(data[PR_armour]) > srvArm + 15.0 && data[PR_armour] <= 100)
@@ -1320,7 +1370,7 @@ AEGIS_IPACKET(209, playerid, BitStream:bs)
 	}
 
 	new bool:vehInGrace = (GetTickCount() - s_AegisVehGraceUntil[vid]) < 0;
-	if (s_AegisEnabled[_:AEGIS_CHEAT_CAR_TROLL] && !vehInGrace && !Aegis_IsInGrace(playerid))
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_CAR_TROLL) && !vehInGrace && !Aegis_IsInGrace(playerid))
 	{
 		new Float:velMag = VectorSize(data[PR_velocity][0], data[PR_velocity][1], data[PR_velocity][2]);
 		new Float:angMag = VectorSize(data[PR_angularVelocity][0], data[PR_angularVelocity][1], data[PR_angularVelocity][2]);
@@ -1369,7 +1419,7 @@ AEGIS_IPACKET(210, playerid, BitStream:bs)
 		return 0;
 	}
 
-	if (s_AegisEnabled[_:AEGIS_CHEAT_TRAILER_TROLL] && !Aegis_IsInGrace(playerid))
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_TRAILER_TROLL) && !Aegis_IsInGrace(playerid))
 	{
 		new Float:velMag = VectorSize(data[PR_velocity][0], data[PR_velocity][1], data[PR_velocity][2]);
 		new Float:angMag = VectorSize(data[PR_angularVelocity][0], data[PR_angularVelocity][1], data[PR_angularVelocity][2]);
@@ -1515,13 +1565,13 @@ AEGIS_IPACKET(204, playerid, BitStream:bs)
 
 		if (wep > 0)
 		{
-			if (s_AegisEnabled[_:AEGIS_CHEAT_WEAPON] && s_AegisWeapons[playerid][s] != WEAPON:wep)
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_WEAPON) && s_AegisWeapons[playerid][s] != WEAPON:wep)
 			{
 				format(details, sizeof(details), "pkt slot=%d wep=%d expected=%d", s, wep, _:s_AegisWeapons[playerid][s]);
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
 				return 0;
 			}
-			if (s_AegisEnabled[_:AEGIS_CHEAT_AMMO] && Aegis_IsBulletWeapon(WEAPON:wep) && ammo <= 32767)
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_AMMO) && Aegis_IsBulletWeapon(WEAPON:wep) && ammo <= 32767)
 			{
 				if (ammo > s_AegisAmmo[playerid][s] + 1)
 				{
@@ -1553,7 +1603,7 @@ AEGIS_IPACKET(205, playerid, BitStream:bs)
 	BS_ReadStatsUpdate(bs, data);
 	BS_ResetReadPointer(bs);
 
-	if (s_AegisEnabled[_:AEGIS_CHEAT_MONEY] &&
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_MONEY) &&
 	    !s_AegisPlayer[playerid][eAegisExempt] &&
 	    WC_IsPlayerSpawned(playerid) &&
 	    !Aegis_IsInGrace(playerid))
@@ -1598,7 +1648,7 @@ AEGIS_IPACKET(212, playerid, BitStream:bs)
 		return 0;
 	}
 
-	if (s_AegisEnabled[_:AEGIS_CHEAT_SPECTATE_HACK] &&
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_SPECTATE_HACK) &&
 	    !s_AegisPlayer[playerid][eAegisSpectating] &&
 	    WC_IsPlayerSpawned(playerid) &&
 	    !Aegis_IsInGrace(playerid))
@@ -1642,7 +1692,7 @@ AEGIS_IRPC(62, playerid, BitStream:bs)
 	new expected = s_AegisPlayer[playerid][eAegisActiveDialog];
 	s_AegisPlayer[playerid][eAegisActiveDialog] = -1;
 
-	if (s_AegisEnabled[_:AEGIS_CHEAT_DIALOG_SPOOF] && !s_AegisPlayer[playerid][eAegisExempt])
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_DIALOG_SPOOF) && !s_AegisPlayer[playerid][eAegisExempt])
 	{
 		if (expected == -1 || dialogId != expected)
 		{
@@ -1679,7 +1729,7 @@ AEGIS_IRPC(26, playerid, BitStream:bs)
 			return 0;
 		}
 
-		if (s_AegisEnabled[_:AEGIS_CHEAT_VEHICLE_JACK] && WC_IsPlayerSpawned(playerid) && !Aegis_IsInGrace(playerid))
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_VEHICLE_JACK) && WC_IsPlayerSpawned(playerid) && !Aegis_IsInGrace(playerid))
 		{
 			new Float:px, Float:py, Float:pz, Float:vx, Float:vy, Float:vz;
 			GetPlayerPos(playerid, px, py, pz);
@@ -1738,7 +1788,7 @@ AEGIS_IRPC(53, playerid, BitStream:bs)
 	BS_ReadValue(bs, PR_UINT8, reason, PR_UINT16, killerId);
 	BS_ResetReadPointer(bs);
 
-	if (s_AegisEnabled[_:AEGIS_CHEAT_FAKE_KILL] && !s_AegisPlayer[playerid][eAegisExempt])
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_FAKE_KILL) && !s_AegisPlayer[playerid][eAegisExempt])
 	{
 		new now = GetTickCount();
 		if (s_AegisPlayer[playerid][eAegisLastDeathTick] != 0 &&
@@ -1786,7 +1836,7 @@ AEGIS_IRPC(106, playerid, BitStream:bs)
 			return 0;
 		}
 
-		if (s_AegisEnabled[_:AEGIS_CHEAT_CAR_TROLL] &&
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_CAR_TROLL) &&
 		    GetPlayerVehicleID(playerid) != vehicleId &&
 		    !Aegis_IsInGrace(playerid))
 		{
@@ -2009,7 +2059,7 @@ static stock Aegis_RunPeriodicChecks(playerid)
 	new details[96];
 
 	// 1. Authoritative Money Check
-	if (s_AegisEnabled[_:AEGIS_CHEAT_MONEY])
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_MONEY))
 	{
 		new clientMoney = GetPlayerMoney(playerid);
 		if (clientMoney > s_AegisPlayer[playerid][eAegisMoney])
@@ -2024,7 +2074,7 @@ static stock Aegis_RunPeriodicChecks(playerid)
 	}
 
 	// 2. Jetpack Fallback Check
-	if (s_AegisEnabled[_:AEGIS_CHEAT_JETPACK])
+	if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_JETPACK))
 	{
 		new SPECIAL_ACTION:action = GetPlayerSpecialAction(playerid);
 		if (action == SPECIAL_ACTION_USEJETPACK && !s_AegisPlayer[playerid][eAegisHasJetpack])
@@ -2045,12 +2095,12 @@ static stock Aegis_RunPeriodicChecks(playerid)
 		new slot = _:s_AegisWeaponSlot[wIdx];
 		if (slot >= 0 && slot < 13)
 		{
-			if (s_AegisEnabled[_:AEGIS_CHEAT_WEAPON] && s_AegisWeapons[playerid][slot] != heldWep)
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_WEAPON) && s_AegisWeapons[playerid][slot] != heldWep)
 			{
 				format(details, sizeof(details), "held=%d expected=%d slot=%d", wIdx, _:s_AegisWeapons[playerid][slot], slot);
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
 			}
-			else if (s_AegisEnabled[_:AEGIS_CHEAT_AMMO] && Aegis_IsBulletWeapon(heldWep))
+			else if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_AMMO) && Aegis_IsBulletWeapon(heldWep))
 			{
 				new clientAmmo = GetPlayerAmmo(playerid);
 				if (clientAmmo > s_AegisAmmo[playerid][slot] + 1)
@@ -2088,14 +2138,14 @@ static stock Aegis_RunPeriodicChecks(playerid)
 
 		if (surfVeh == INVALID_VEHICLE_ID && surfObj == INVALID_OBJECT_ID)
 		{
-			if (s_AegisEnabled[_:AEGIS_CHEAT_TELEPORT] && dist2D > (AEGIS_TELEPORT_ONFOOT_DIST * scale))
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_TELEPORT) && dist2D > (AEGIS_TELEPORT_ONFOOT_DIST * scale))
 			{
 				format(details, sizeof(details), "onfoot dist2D=%.1f dt=%dms", dist2D, dt);
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_TELEPORT, details);
 			}
 
 			new Float:horizVel = floatsqroot(vx * vx + vy * vy);
-			if (s_AegisEnabled[_:AEGIS_CHEAT_SPEED_HACK] &&
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_SPEED_HACK) &&
 			    horizVel > AEGIS_ONFOOT_MAX_SPEED &&
 			    !s_AegisPlayer[playerid][eAegisHasJetpack] &&
 			    heldWep != WEAPON_PARACHUTE)
@@ -2104,7 +2154,7 @@ static stock Aegis_RunPeriodicChecks(playerid)
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SPEED_HACK, details);
 			}
 
-			if (s_AegisEnabled[_:AEGIS_CHEAT_AIRBREAK] &&
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_AIRBREAK) &&
 			    !s_AegisPlayer[playerid][eAegisHasJetpack] &&
 			    heldWep != WEAPON_PARACHUTE)
 			{
@@ -2159,7 +2209,7 @@ static stock Aegis_RunPeriodicChecks(playerid)
 			}
 
 			// ColAndreas 3D Noclip / Wall-Walk check (phasing through solid buildings)
-			if (s_AegisEnabled[_:AEGIS_CHEAT_NOCLIP] &&
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_NOCLIP) &&
 			    Aegis_CanUseColAndreas(playerid) &&
 			    dist2D >= 2.5 && dist2D < (AEGIS_TELEPORT_ONFOOT_DIST * scale))
 			{
@@ -2198,7 +2248,7 @@ static stock Aegis_RunPeriodicChecks(playerid)
 
 		if (!vehInGrace)
 		{
-			if (s_AegisEnabled[_:AEGIS_CHEAT_TELEPORT] && dist2D > (AEGIS_TELEPORT_VEH_DIST * scale))
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_TELEPORT) && dist2D > (AEGIS_TELEPORT_VEH_DIST * scale))
 			{
 				format(details, sizeof(details), "veh=%d dist2D=%.1f dt=%dms", vid, dist2D, dt);
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_TELEPORT, details);
@@ -2206,13 +2256,13 @@ static stock Aegis_RunPeriodicChecks(playerid)
 
 			new Float:vehSpeed = VectorSize(vx, vy, vz);
 			new Float:maxSpeed = Aegis_IsAircraftModel(modelid) ? AEGIS_AIRCRAFT_MAX_SPEED : AEGIS_VEH_MAX_SPEED;
-			if (s_AegisEnabled[_:AEGIS_CHEAT_SPEED_HACK] && vehSpeed > maxSpeed)
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_SPEED_HACK) && vehSpeed > maxSpeed)
 			{
 				format(details, sizeof(details), "veh=%d model=%d speed=%.2f", vid, modelid, vehSpeed);
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SPEED_HACK, details);
 			}
 
-			if (s_AegisEnabled[_:AEGIS_CHEAT_VEHICLE_REPAIR] && !s_AegisPlayer[playerid][eAegisInModShop])
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_VEHICLE_REPAIR) && !s_AegisPlayer[playerid][eAegisInModShop])
 			{
 				new Float:vhp;
 				GetVehicleHealth(vid, vhp);
@@ -2228,7 +2278,7 @@ static stock Aegis_RunPeriodicChecks(playerid)
 			}
 
 			// ColAndreas Drive-On-Water detection (ground vehicle skimming water surface)
-			if (s_AegisEnabled[_:AEGIS_CHEAT_WATER_WALK] &&
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_WATER_WALK) &&
 			    Aegis_CanUseColAndreas(playerid) &&
 			    !Aegis_IsAircraftModel(modelid) &&
 			    !Aegis_IsWaterVehicleModel(modelid) &&
@@ -2509,7 +2559,7 @@ public OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstat
 				s_AegisVehHealth[vid] = vhp;
 
 				if (newstate == PLAYER_STATE_DRIVER &&
-				    s_AegisEnabled[_:AEGIS_CHEAT_VEHICLE_JACK] &&
+				    Aegis_IsCheckActive(playerid, AEGIS_CHEAT_VEHICLE_JACK) &&
 				    !s_AegisPlayer[playerid][eAegisExempt] &&
 				    !Aegis_IsInGrace(playerid))
 				{
@@ -2616,14 +2666,14 @@ public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hi
 		}
 
 		new slot = _:s_AegisWeaponSlot[wIdx];
-		if (s_AegisEnabled[_:AEGIS_CHEAT_WEAPON] && s_AegisWeapons[playerid][slot] != weaponid)
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_WEAPON) && s_AegisWeapons[playerid][slot] != weaponid)
 		{
 			format(details, sizeof(details), "shot wep=%d expected=%d", wIdx, _:s_AegisWeapons[playerid][slot]);
 			Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
 			return 0;
 		}
 
-		if (s_AegisEnabled[_:AEGIS_CHEAT_AMMO])
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_AMMO))
 		{
 			new ammo = GetPlayerAmmo(playerid);
 			if (s_AegisPlayer[playerid][eAegisLastShotWep] == weaponid && ammo == s_AegisPlayer[playerid][eAegisLastShotAmmo] && ammo > 0)
@@ -2649,7 +2699,7 @@ public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hi
 		}
 
 		new now = GetTickCount();
-		if (s_AegisEnabled[_:AEGIS_CHEAT_RAPID_FIRE] &&
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_RAPID_FIRE) &&
 		    s_AegisPlayer[playerid][eAegisLastShotWep] == weaponid &&
 		    s_AegisPlayer[playerid][eAegisLastShotTick] != 0 &&
 		    GetPlayerPing(playerid) <= AEGIS_MAX_PING)
@@ -2669,14 +2719,14 @@ public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hi
 		if (hittype == BULLET_HIT_TYPE_PLAYER && hitid >= 0 && hitid < MAX_PLAYERS && IsPlayerConnected(hitid))
 		{
 			new Float:offsetDist = VectorSize(fX, fY, fZ);
-			if (s_AegisEnabled[_:AEGIS_CHEAT_SILENT_AIM] && offsetDist > 3.5)
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_SILENT_AIM) && offsetDist > 3.5)
 			{
 				format(details, sizeof(details), "hitOffset=%.2f target=%d", offsetDist, hitid);
 				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SILENT_AIM, details);
 				return 0;
 			}
 
-			if (s_AegisEnabled[_:AEGIS_CHEAT_AIMBOT] &&
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_AIMBOT) &&
 			    GetPlayerState(playerid) == PLAYER_STATE_ONFOOT &&
 			    GetPlayerPing(playerid) <= AEGIS_MAX_PING &&
 			    s_AegisPlayer[playerid][eAegisAimTick] != 0 &&
@@ -2707,7 +2757,7 @@ public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hi
 			}
 
 			// ColAndreas 3D Dual-Ray Wallshot (Shoot-Through-Walls) Detection
-			if (s_AegisEnabled[_:AEGIS_CHEAT_WALLSHOT] &&
+			if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_WALLSHOT) &&
 			    Aegis_CanUseColAndreas(playerid) &&
 			    GetPlayerInterior(hitid) == 0 &&
 			    GetPlayerPing(playerid) <= AEGIS_MAX_PING)
@@ -2777,7 +2827,7 @@ public OnUnoccupiedVehicleUpdate(vehicleid, playerid, passenger_seat, Float:new_
 		}
 
 		new bool:vehInGrace = (GetTickCount() - s_AegisVehGraceUntil[vehicleid]) < 0;
-		if (s_AegisEnabled[_:AEGIS_CHEAT_CAR_TROLL] && !vehInGrace && !Aegis_IsInGrace(playerid))
+		if (Aegis_IsCheckActive(playerid, AEGIS_CHEAT_CAR_TROLL) && !vehInGrace && !Aegis_IsInGrace(playerid))
 		{
 			new Float:velMag = VectorSize(vel_x, vel_y, vel_z);
 			new Float:ox, Float:oy, Float:oz;

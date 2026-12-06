@@ -125,7 +125,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
 {
 	if (strcmp(cmdtext, "/help", true) == 0)
 	{
-		SendClientMessage(playerid, COLOR_INFO, "Demo commands: /gear, /tp, /car, /heal, /jetpack, /aegisinfo, /adminexempt");
+		SendClientMessage(playerid, COLOR_INFO, "Demo commands: /gear, /tp, /car, /heal, /jetpack, /togglespeed, /aegisinfo, /adminexempt");
 		return 1;
 	}
 
@@ -172,6 +172,15 @@ public OnPlayerCommandText(playerid, cmdtext[])
 	{
 		SetPlayerSpecialAction(playerid, SPECIAL_ACTION_USEJETPACK);
 		SendClientMessage(playerid, COLOR_SUCCESS, "[Demo] Server-authorized Jetpack equipped.");
+		return 1;
+	}
+
+	// Toggle a single cheat module for this specific player (other 25 checks stay active!)
+	if (strcmp(cmdtext, "/togglespeed", true) == 0)
+	{
+		new bool:nextState = !Aegis_IsPlayerCheatEnabled(playerid, AEGIS_CHEAT_SPEED_HACK);
+		Aegis_SetPlayerCheatEnabled(playerid, AEGIS_CHEAT_SPEED_HACK, nextState);
+		SendClientMessage(playerid, COLOR_SUCCESS, nextState ? "[Aegis] Speed Hack check ENABLED for you." : "[Aegis] Speed Hack check DISABLED for you (other checks stay active).");
 		return 1;
 	}
 

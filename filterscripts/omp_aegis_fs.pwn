@@ -42,6 +42,8 @@ forward AegisFS_ExemptPlayer(playerid, bool:exempt);
 forward AegisFS_GrantGrace(playerid, ms);
 forward AegisFS_QuarantinePlayer(playerid, bool:toggle);
 forward AegisFS_SetCheatEnabled(cheatId, bool:enabled);
+forward AegisFS_SetPlayerCheatEnabled(playerid, cheatId, bool:enabled);
+forward AegisFS_ResetPlayerCheats(playerid);
 
 public OnFilterScriptInit()
 {
@@ -132,6 +134,16 @@ public AegisFS_SetCheatEnabled(cheatId, bool:enabled)
 	return Aegis_SetCheatEnabled(AEGIS_CHEAT:cheatId, enabled);
 }
 
+public AegisFS_SetPlayerCheatEnabled(playerid, cheatId, bool:enabled)
+{
+	return Aegis_SetPlayerCheatEnabled(playerid, AEGIS_CHEAT:cheatId, enabled);
+}
+
+public AegisFS_ResetPlayerCheats(playerid)
+{
+	return Aegis_ResetPlayerCheatToggles(playerid);
+}
+
 // ----------------------------------------------------------------------------
 // Built-In RCON Admin Commands (zero external command processor required)
 // ----------------------------------------------------------------------------
@@ -149,7 +161,8 @@ public OnPlayerCommandText(playerid, cmdtext[])
 		SendClientMessage(playerid, -1, "/aegisstatus - View subsystem status (RakNet, weapon-config, ColAndreas, SKY)");
 		SendClientMessage(playerid, -1, "/aegisexempt <playerid> - Toggle anti-cheat exemption for a player");
 		SendClientMessage(playerid, -1, "/aegisquarantine <playerid> - Toggle instant sync quarantine for a player");
-		SendClientMessage(playerid, -1, "/aegistoggle <cheatId 0-25> - Enable/disable a specific cheat module");
+		SendClientMessage(playerid, -1, "/aegistoggle <cheatId 0-25> - Enable/disable a specific cheat module globally");
+		SendClientMessage(playerid, -1, "/aegisptoggle <playerid> <cheatId 0-25> - Enable/disable a cheat for 1 player");
 		SendClientMessage(playerid, -1, "/aegiscbug <0|1> - Disable (0) or allow (1) C-bug globally");
 		return 1;
 	}
@@ -215,6 +228,37 @@ public OnPlayerCommandText(playerid, cmdtext[])
 		new cname[32], msg[112];
 		Aegis_GetCheatName(cheat, cname, sizeof(cname));
 		format(msg, sizeof(msg), "[Aegis] Module #%d (%s): %s", cid, cname, nextState ? "ENABLED" : "DISABLED");
+		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
+		return 1;
+	}
+
+	if (strcmp(cmdtext, "/aegisptoggle ", true, 14) == 0)
+	{
+		new spacePos = strfind(cmdtext, " ", false, 14);
+		if (spacePos == -1 || cmdtext[spacePos + 1] == EOS)
+		{
+			SendClientMessage(playerid, AEGIS_COLOR_WARN, "[Aegis] Usage: /aegisptoggle <playerid> <cheatId 0-25>");
+			return 1;
+		}
+		new target = strval(cmdtext[14]);
+		new cid = strval(cmdtext[spacePos + 1]);
+		if (!IsPlayerConnected(target))
+		{
+			SendClientMessage(playerid, AEGIS_COLOR_WARN, "[Aegis] Invalid or offline player ID.");
+			return 1;
+		}
+		if (cid < 0 || cid >= AEGIS_CHEAT_COUNT)
+		{
+			SendClientMessage(playerid, AEGIS_COLOR_WARN, "[Aegis] Cheat ID must be between 0 and 25.");
+			return 1;
+		}
+		new AEGIS_CHEAT:cheat = AEGIS_CHEAT:cid;
+		new bool:nextState = !Aegis_IsPlayerCheatEnabled(target, cheat);
+		Aegis_SetPlayerCheatEnabled(target, cheat, nextState);
+
+		new cname[32], msg[128];
+		Aegis_GetCheatName(cheat, cname, sizeof(cname));
+		format(msg, sizeof(msg), "[Aegis] Player %d | Module #%d (%s): %s", target, cid, cname, nextState ? "ENABLED" : "DISABLED");
 		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
 		return 1;
 	}

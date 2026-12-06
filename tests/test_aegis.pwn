@@ -124,6 +124,18 @@ main()
 	Assert(strcmp(name, "Trailer Troll / Crasher") == 0, "cheat name matches");
 
 	Aegis_ResetPlayer(0);
+	Aegis_ResetPlayer(1);
+
+	// Per-player per-cheat bitmask toggle checks
+	Assert(Aegis_IsPlayerCheatEnabled(0, AEGIS_CHEAT_SPEED_HACK), "p0 speed enabled by default");
+	Assert(Aegis_IsPlayerCheatEnabled(1, AEGIS_CHEAT_SPEED_HACK), "p1 speed enabled by default");
+	Aegis_SetPlayerCheatEnabled(0, AEGIS_CHEAT_SPEED_HACK, false);
+	Assert(!Aegis_IsPlayerCheatEnabled(0, AEGIS_CHEAT_SPEED_HACK), "p0 speed disabled");
+	Assert(Aegis_IsPlayerCheatEnabled(0, AEGIS_CHEAT_WALLSHOT), "p0 wallshot still enabled");
+	Assert(Aegis_IsPlayerCheatEnabled(1, AEGIS_CHEAT_SPEED_HACK), "p1 speed unaffected by p0");
+	Aegis_ResetPlayerCheatToggles(0);
+	Assert(Aegis_IsPlayerCheatEnabled(0, AEGIS_CHEAT_SPEED_HACK), "p0 speed restored after reset");
+
 	Aegis_QuarantinePlayer(0, true);
 	Assert(Aegis_IsPlayerQuarantined(0), "quarantine active");
 	Aegis_QuarantinePlayer(0, false);
