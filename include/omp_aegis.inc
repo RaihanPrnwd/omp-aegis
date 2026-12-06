@@ -5,7 +5,7 @@
 
 /**
  * ============================================================================
- * omp_aegis v1.0.0 - 4-Layer Fortress Anti-Cheat for open.mp & SA:MP
+ * omp_aegis v1.1.0 - 4-Layer Fortress Anti-Cheat for open.mp & SA:MP
  * Powered by:
  *   - oscar-broman/samp-weapon-config (Required: server-side combat/HP/hit validation)
  *   - katursis/Pawn.RakNet            (Required: deep pre-engine packet & RPC firewall)
@@ -79,7 +79,7 @@
 // ----------------------------------------------------------------------------
 
 #if !defined AEGIS_VERSION
-	#define AEGIS_VERSION                       "1.0.0"
+	#define AEGIS_VERSION                       "1.1.0"
 #endif
 
 #if !defined AEGIS_MAX_PING

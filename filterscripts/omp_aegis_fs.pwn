@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * omp_aegis_fs.pwn - Standalone Filterscript for omp-aegis v1.0.0
+ * omp_aegis_fs.pwn - Standalone Filterscript for omp-aegis v1.1.0
  *
  * Maintainer: RaihanPrnwd
  * Repository: https://github.com/RaihanPrnwd/omp-aegis
@@ -157,7 +157,7 @@ public OnPlayerCommandText(playerid, cmdtext[])
 
 	if (strcmp(cmdtext, "/aegis", true) == 0)
 	{
-		SendClientMessage(playerid, AEGIS_COLOR_INFO, "--- omp-aegis v1.0.0 Admin Commands ---");
+		SendClientMessage(playerid, AEGIS_COLOR_INFO, "--- omp-aegis v1.1.0 Admin Commands ---");
 		SendClientMessage(playerid, -1, "/aegisstatus - View subsystem status (RakNet, weapon-config, ColAndreas, SKY)");
 		SendClientMessage(playerid, -1, "/aegisexempt <playerid> - Toggle anti-cheat exemption for a player");
 		SendClientMessage(playerid, -1, "/aegisquarantine <playerid> - Toggle instant sync quarantine for a player");

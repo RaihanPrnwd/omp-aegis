@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * aegis_example.pwn - Complete Server-Side Gamemode Example for omp-aegis v1.0.0
+ * aegis_example.pwn - Complete Server-Side Gamemode Example for omp-aegis v1.1.0
  *
  * Maintainer: RaihanPrnwd
  * Repository: https://github.com/RaihanPrnwd/omp-aegis
@@ -37,14 +37,14 @@
 main()
 {
 	print("------------------------------------------------------------");
-	print("  omp-aegis v1.0.0 - Server-Side Gamemode Example");
+	print("  omp-aegis v1.1.0 - Server-Side Gamemode Example");
 	print("  https://github.com/RaihanPrnwd/omp-aegis");
 	print("------------------------------------------------------------");
 }
 
 public OnGameModeInit()
 {
-	SetGameModeText("omp-aegis v1.0.0 Demo");
+	SetGameModeText("omp-aegis v1.1.0 Demo");
 	AddPlayerClass(0, 1958.3783, 1343.1572, 15.3746, 269.1425, WEAPON_FIST, 0, WEAPON_FIST, 0, WEAPON_FIST, 0);
 
 	// 1. Configure weapon-config C-bug enforcement through Aegis
@@ -72,7 +72,7 @@ public OnGameModeInit()
 
 public OnPlayerConnect(playerid)
 {
-	SendClientMessage(playerid, COLOR_INFO, "Protected by omp-aegis v1.0.0. Type /help to test server-authorized actions.");
+	SendClientMessage(playerid, COLOR_INFO, "Protected by omp-aegis v1.1.0. Type /help to test server-authorized actions.");
 	return 1;
 }
 

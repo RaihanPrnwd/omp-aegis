@@ -103,7 +103,7 @@ static stock Assert(bool:cond, const msg[])
 
 main()
 {
-	print("\n[omp_aegis v1.0.0] Running self-check...");
+	print("\n[omp_aegis v1.1.0] Running self-check...");
 
 	Assert(Aegis_IsCheatEnabled(AEGIS_CHEAT_TRAILER_TROLL), "trailer troll enabled");
 	Assert(Aegis_IsCheatEnabled(AEGIS_CHEAT_WALLSHOT), "wallshot enabled");
@@ -175,5 +175,5 @@ main()
 	Assert(!Aegis_IsColAndreasReady(), "colandreas not initialized before OnGameModeInit");
 	Assert(Aegis_GetPlayerStrikes(0, AEGIS_CHEAT_WEAPON) == 0, "initial strikes == 0");
 
-	printf("[omp_aegis v1.0.0] Self-check complete (detected=%d).", g_DetectedCount);
+	printf("[omp_aegis v1.1.0] Self-check complete (detected=%d).", g_DetectedCount);
 }

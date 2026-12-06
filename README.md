@@ -1,6 +1,6 @@
 # omp-aegis
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/RaihanPrnwd/omp-aegis)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/RaihanPrnwd/omp-aegis/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-open.mp%20%7C%20SA%3AMP%200.3.7%2F0.3.DL-orange.svg)](https://open.mp)
 [![Language](https://img.shields.io/badge/language-Pawn-informational.svg)](https://github.com/pawn-lang/compiler)
@@ -350,7 +350,7 @@ CallRemoteFunction("AegisFS_ResetPlayerCheats", "i", playerid);
 ```text
 omp-aegis/
 ├── include/
-│   └── omp_aegis.inc            # Core 4-layer anti-cheat include (v1.0.0)
+│   └── omp_aegis.inc            # Core 4-layer anti-cheat include (v1.1.0)
 ├── filterscripts/
 │   └── omp_aegis_fs.pwn         # Ready-to-run standalone filterscript + RCON admin tools
 ├── examples/
